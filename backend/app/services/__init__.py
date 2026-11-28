@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from app.services.base import BaseModuleService
+from app.services.account import AccountService
 from app.services.equipment import EquipmentService
 from app.services.patrol_plan import PatrolPlanService
 from app.services.patrol_task import PatrolTaskService
@@ -10,6 +11,8 @@ from app.services.fault_report import FaultReportService
 from app.services.repair_order import RepairOrderService
 from app.services.spare_part import SparePartService
 from app.services.patrol_route import PatrolRouteService
+from app.services.route_transfer import RouteTransferService
+from app.services.receipt import ReceiptService
 from app.services.meter_reading import MeterReadingService
 from app.services.calibration import CalibrationService
 from app.services.safety_check import SafetyCheckService
@@ -24,6 +27,7 @@ from app.services.equip_transfer import EquipTransferService
 from app.services.maintain_record import MaintainRecordService
 
 SERVICES: dict[str, BaseModuleService] = {
+    "account": AccountService(),
     "equipment": EquipmentService(),
     "patrol_plan": PatrolPlanService(),
     "patrol_task": PatrolTaskService(),
@@ -32,6 +36,8 @@ SERVICES: dict[str, BaseModuleService] = {
     "repair_order": RepairOrderService(),
     "spare_part": SparePartService(),
     "patrol_route": PatrolRouteService(),
+    "route_transfer": RouteTransferService(),
+    "receipt": ReceiptService(),
     "meter_reading": MeterReadingService(),
     "calibration": CalibrationService(),
     "safety_check": SafetyCheckService(),

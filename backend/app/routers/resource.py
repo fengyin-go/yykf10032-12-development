@@ -11,6 +11,7 @@ from fastapi.responses import StreamingResponse
 from app.schemas import ActionPayload, ActionResult, EntryPayload, PageResult
 from app.services import service_for
 from app.services.data_flow import DATA_FLOWS
+from app.services.errors import DomainError
 
 router = APIRouter(prefix="/api", tags=["业务资源"])
 
@@ -20,6 +21,16 @@ def require_service(module: str):
     if service is None:
         raise HTTPException(status_code=404, detail=f"未知业务模块：{module}")
     return service
+
+
+def resolve_actor(actor_id: str | None) -> dict[str, Any] | None:
+    """把请求里的账号编号解析成账号实体；账号模块自身的查询不强制登录。"""
+    if not actor_id:
+        return None
+    account_svc = service_for("account")
+    if account_svc is None:
+        return None
+    return account_svc.get_actor(actor_id)
 
 
 @router.get("/{module}", response_model=PageResult[dict])
@@ -86,7 +97,12 @@ def get_entry(module: str, entry_id: int) -> dict[str, Any]:
 @router.post("/{module}", response_model=ActionResult)
 def create_entry(module: str, payload: EntryPayload) -> ActionResult:
     service = require_service(module)
-    entry, missing = service.create_entry(payload.values)
+    try:
+        actor = resolve_actor(payload.actor_id)
+        entry, missing = service.create_entry(
+            payload.values, actor=actor, context=payload.context)
+    except DomainError as exc:
+        return ActionResult(ok=False, message=exc.message)
     if missing:
         return ActionResult(ok=False, message=f"缺少必填字段：{'、'.join(missing)}")
     return ActionResult(ok=True, message=f"{service.ENTITY}已登记", entry=entry)
@@ -95,7 +111,12 @@ def create_entry(module: str, payload: EntryPayload) -> ActionResult:
 @router.post("/{module}/{entry_id}/actions", response_model=ActionResult)
 def run_action(module: str, entry_id: int, payload: ActionPayload) -> ActionResult:
     service = require_service(module)
-    entry, message = service.run_action(entry_id, payload.action.strip())
+    try:
+        actor = resolve_actor(payload.actor_id)
+        entry, message = service.run_action(
+            entry_id, payload.action.strip(), actor=actor, context=payload.context)
+    except DomainError as exc:
+        return ActionResult(ok=False, message=exc.message)
     return ActionResult(ok=entry is not None, message=message, entry=entry)
 
 

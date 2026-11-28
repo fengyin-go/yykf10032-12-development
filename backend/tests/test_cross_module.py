@@ -6,19 +6,22 @@ from __future__ import annotations
 
 import sys
 import os
-import importlib
 import pytest
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 
 def _reload_all():
-    """完全重置 seed + store，返回新 store。"""
-    import app.seed
-    importlib.reload(app.seed)
-    import app.store
-    importlib.reload(app.store)
+    """重置 seed + store 的数据表。
+
+    通过直接替换 store._tables 实现隔离，避免 importlib.reload(app.store)
+    生成新的 store 单例，导致已注册的领域服务仍绑定旧 store（跨文件测试会串数据）。
+    """
+    from app.seed import SEED_ROWS
     from app.store import store as fresh
+    fresh._tables = {
+        name: [dict(row) for row in rows] for name, rows in SEED_ROWS.items()
+    }
     return fresh
 
 
@@ -214,7 +217,8 @@ class TestOtherModules:
         store = _reload_all()
         from app.services import service_for
         svc = service_for("patrol_plan")
-        entry, msg = svc.run_action(2, "确认计划")
+        actor = service_for("account").get_actor("LEAD-G2")
+        entry, msg = svc.run_action(2, "确认计划", actor=actor)
         assert entry is not None
         assert entry["status"] == "已确认"
 
